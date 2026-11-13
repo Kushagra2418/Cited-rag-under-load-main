@@ -1,0 +1,7 @@
+Passages:
+{passages}
+
+Answer to verify:
+{answer}
+
+Is every claim in the answer directly stated in the passage it cites? Reply with exactly one word: SUPPORTED or UNSUPPORTED.

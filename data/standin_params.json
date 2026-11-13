@@ -1,0 +1,13 @@
+{
+ "ttft_median_ms": 312.3,
+ "ttft_sigma": 0.287,
+ "p_tail": 0.13,
+ "tail_factor": 2.59,
+ "tps_median": 482.8,
+ "tps_sigma": 0.193,
+ "out_tokens_median": 57,
+ "out_tokens_sigma": 0.078,
+ "n_samples": 23,
+ "source_files": "runs/real_probe/latency-*.jsonl",
+ "note": "TTFT measured from this machine, so network RTT to Groq is inside the fitted TTFT."
+}

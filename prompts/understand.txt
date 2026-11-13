@@ -1,0 +1,11 @@
+The library has three papers: "Attention Is All You Need" (the Transformer), "Moshi" (a speech-text model for real-time spoken dialogue, with the Mimi codec and the Helium language model), and "Dynamic Chunking for End-to-End Hierarchical Sequence Modeling" (H-Net).
+
+Rewrite the question below into a short keyword search query, and classify it:
+- "answerable": it asks about the content of these papers
+- "off_topic": it has nothing to do with these papers
+- "ambiguous": it could mean several different things in these papers
+
+Respond with JSON only, for example: {{"query": "multi-head attention number of heads base model", "class": "answerable", "papers": ["Attention"]}}
+Allowed papers: "Attention", "Moshi", "DynamicChunking". Use an empty list if unsure.
+
+Question: {question}

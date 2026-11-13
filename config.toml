@@ -1,0 +1,274 @@
+# The Relay - every tunable lives in this one file.
+# A live change should be a one-line edit here (or `--set section.key=value` on the CLI).
+
+[run]
+source = "standin"                 # "real" | "standin"  (CLI --source overrides)
+results_csv = "results.csv"
+trace_jsonl = "trace.jsonl"
+run_log = "runs/run_log.jsonl"
+seed = 42
+queue_sample_ms = 250              # how often queue length is sampled into trace.jsonl
+
+[real]
+base_url = "https://api.groq.com/openai/v1"
+api_key_env = "GROQ_API_KEY"       # read from .env; the value is never printed or logged
+send_stream_options = true         # ask for usage in the final stream chunk (stream_options.include_usage)
+
+[standin]
+host = "127.0.0.1"
+port = 8001
+autostart = true                   # run.py starts the server if it is not already up
+params_file = "data/standin_params.json"   # written by calibrate.py from runs/real_probe
+allow_uncalibrated = false         # refuse to serve until calibrated, so no fake numbers get into results
+# Limits the stand-in enforces, per model, same semantics as Groq.
+# Base values = the free-tier limits measured in the probe; limit_scale models a larger plan
+# so that load runs reach meaningful N in minutes. Scenario rates are set relative to capacity.
+rpm = 30
+tpm = 8000
+rpd = 1000
+tpd = 200000
+limit_scale = 10
+limit_refill = "continuous"
+# Failure behaviour (probabilities per request).
+p_server_error = 0.02              # 500/503 with a Groq-style JSON body
+p_conn_reset = 0.005               # connection dropped mid-stream
+p_malformed = 0.005                # one corrupted SSE chunk
+p_hang = 0.06                     # never sends a byte after headers
+p_slow_success = 0.0              # very slow but eventually OK
+slow_success_factor = 8.0
+load_knee = 4                      # in-flight requests before the server slows down
+load_slope = 0.15                  # +15% latency per in-flight request above the knee
+chunk_tokens = 4                   # tokens per SSE chunk
+# Placeholders used ONLY when allow_uncalibrated = true (smoke tests). Not measurements.
+uncal_ttft_median_ms = 300.0
+uncal_ttft_sigma = 0.4
+uncal_tps_median = 400.0
+uncal_tps_sigma = 0.3
+uncal_p_tail = 0.03
+uncal_tail_factor = 4.0
+
+[models]
+# Default decision (see DECISIONS.md): draft on a non-reasoning setting; cheap steps are local.
+draft = "qwen/qwen3.8-27b"
+draft_fallback = "openai/gpt-oss-20b"   # separate per-model quota on Groq; weaker/cheaper answer path
+small = "openai/gpt-oss-20b"            # used by understand/check only when their mode = "model"
+draft_max_tokens = 300
+small_max_tokens = 120
+temperature = 0.0
+
+# Extra request fields per model. Keys must be quoted because model ids contain "/".
+[model_params."qwen/qwen3.8-27b"]
+reasoning_effort = "none"          # Groq docs: qwen3.8-27b supports "none" (no reasoning tokens)
+
+[model_params."openai/gpt-oss-20b"]
+reasoning_effort = "low"           # gpt-oss always reasons; "low" is the cheapest setting
+
+[model_params."openai/gpt-oss-120b"]
+reasoning_effort = "low"
+
+[limits.real]                      # what the client-side limiter assumes for each model (per model)
+rpm = 30
+tpm = 8000
+rpd = 1000
+tpd = 200000
+
+[limits.standin]                   # must equal standin.* x limit_scale (checked at startup)
+rpm = 300
+tpm = 80000
+rpd = 10000
+tpd = 2000000
+
+[limiter]
+safety = 0.9                       # use 90% of the known limit; headroom for estimate errors
+max_inflight_requests = 6          # pipelines working at once (the rest wait in the queue)
+max_inflight_calls = 4             # model calls in flight at once, all models
+queue_max = 20
+queue_discipline = "fifo"          # "fifo" (oldest first) | "lifo" (newest first) | "cheapest"
+shed_when_full = "reject_new"      # "reject_new" | "drop_oldest"
+shed_hopeless = true               # drop queued requests whose user will give up before they could start
+cooldown_on_429 = true             # a 429 pauses ALL senders for that model until Retry-After
+client_limiter = true              # token buckets on our side; false = send and let the provider say no
+adapt_to_headers = true            # shrink the token bucket if x-ratelimit-limit-tokens is lower than assumed
+daily_state_file = "data/daily_budget.json"
+daily_reserve_frac = 0.05          # below 5% of the day left, stop accepting new work (refuse fast)
+daily_reset_utc_hour = 0           # used only when the provider did not tell us the reset time
+
+[retry]
+mode = "final"                     # "final" | "naive" (naive = the storm-prone policy, for comparison)
+max_attempts = 3                   # total attempts per model call, including the first
+base_ms = 250
+cap_ms = 4000
+jitter = "full"                    # "full" | "none"
+honor_retry_after = true
+budget_ratio = 0.2                 # retries may be at most 20% of first attempts (+ budget_floor)
+budget_floor = 5
+retry_on_timeout = true
+min_time_left_ms = 800             # do not start a retry with less time than this before the deadline
+
+[retry.naive]                      # mode = "naive": the 'before' system, a client that just retries
+max_attempts = 6
+base_ms = 100
+cap_ms = 100
+jitter = "none"
+honor_retry_after = false
+budget_ratio = 1000.0
+cooldown_on_429 = false
+adapt_to_headers = false
+client_limiter = false
+ttft_timeout_ms = 1200             # short TTFT timeout => slow-but-successful calls get retried too
+
+[timeouts]
+connect_ms = 3000
+ttft_ms = 6000                     # model call: no first token by then => timeout
+total_ms = 20000                   # model call: whole stream
+
+[patience]
+# Simulated users. Voice-style: they wait for the first word, then for the rest.
+first_token_ms = 6000
+total_ms = 25000
+
+[pipeline]
+understand_mode = "rules"          # "rules" (0 tokens) | "model"
+check_mode = "heuristic"           # "heuristic" (0 tokens) | "model" | "both"
+stream_mode = "hold"               # "hold" = check before the user sees anything | "stream" = stream draft, retract if check fails
+max_retrieval_loops = 1            # widen-and-retry retrieval this many times before refusing
+widen_k_factor = 2
+min_hits = 2
+max_subqueries = 2
+regenerate_on_check_fail = true
+refusal_sentence = "The papers don't say."
+busy_message = "The assistant is overloaded right now and could not answer in time. Please try again in a minute."
+
+[pressure]
+# "close" when the minute token bucket is below close_at of capacity or the queue is long.
+close_at = 0.25
+critical_at = 0.10
+queue_close = 5
+queue_critical = 12
+close_k = 3
+close_rerank = false
+critical_k = 2
+critical_max_tokens = 200
+critical_skip_model_check = true   # heuristic check still runs; reply is marked check=heuristic_only
+critical_use_fallback_model = true
+force = ""                         # "" = measure pressure live | "close" | "critical": force a level (to measure what degrading costs in quality)
+
+[retrieval]
+active_setting = "c400_p16_k4_rerank"
+embed_model = "sentence-transformers/all-MiniLM-L6-v2"
+rerank_model = "cross-encoder/ms-marco-MiniLM-L-6-v2"
+tokenizer = "o200k_base"           # tiktoken encoding used to size chunks and estimate prompt tokens
+exclude_references = true          # bibliography chunks are not indexed (they match keywords, answer nothing)
+timeout_ms = 3000
+max_parallel = 2                   # CPU-bound retrieval jobs at once (runs in threads, off the event loop)
+min_score_rerank = 0.0             # cross-encoder logit
+min_score_dense = 0.35             # cosine
+min_score_bm25 = 6.0
+fault_p_timeout = 0.0              # injected tool faults (for testing the tool-failure path)
+fault_p_error = 0.0
+fault_delay_ms = 0
+
+[retrieval.settings.c400_k4_bm25]
+chunk_tokens = 400
+overlap = 50
+mode = "bm25"
+k = 4
+pool = 4
+rerank = false
+
+[retrieval.settings.c400_k4_hybrid]
+chunk_tokens = 400
+overlap = 50
+mode = "hybrid"
+k = 4
+pool = 4
+rerank = false
+
+[retrieval.settings.c400_p16_k4_rerank]
+chunk_tokens = 400
+overlap = 50
+mode = "hybrid"
+k = 4
+pool = 16
+rerank = true
+
+[retrieval.settings.c800_k3_hybrid]
+chunk_tokens = 800
+overlap = 100
+mode = "hybrid"
+k = 3
+pool = 3
+rerank = false
+
+[eval]
+questions = "questions.json"
+settings = ["c400_k4_bm25", "c400_k4_hybrid", "c400_p16_k4_rerank", "c800_k3_hybrid"]
+out_dir = "runs/eval"
+
+[daily_reply]
+show_excerpts = true
+excerpt_count = 2
+excerpt_chars = 280
+text = """I've reached my usage limit for today, so I can't write an answer right now. {reset_line}
+I won't guess or answer from memory.{excerpt_intro}"""
+reset_known = "I expect to be available again around {reset_utc} UTC (in about {reset_in})."
+reset_unknown = "I don't know exactly when my limit resets."
+excerpt_header = "\n\nIn the meantime, these passages from the papers look most relevant (excerpts only, not an answer):"
+
+[pricing]
+# Paid on-demand prices in USD per 1M tokens. Free tier costs $0; these give the paid equivalent.
+# Read on 2026-11-11 from a third-party mirror (usagepricing.com) because groq.com/pricing renders in JS.
+# VERIFY on https://groq.com/pricing before submitting.
+date_read = "2026-11-11"
+source = "https://www.usagepricing.com/blueprint/activity/groq-2026-08-26-llama-enterprise-only"
+[pricing.models."qwen/qwen3.8-27b"]
+input = 0.80
+output = 4.00
+[pricing.models."openai/gpt-oss-20b"]
+input = 0.075
+output = 0.30
+[pricing.models."openai/gpt-oss-120b"]
+input = 0.15
+output = 0.60
+
+# Load shapes. Rates are arrivals per minute (open loop: arrivals never wait for replies).
+[scenarios.steady]
+shape = "poisson"
+rate_per_min = 20
+duration_s = 360
+
+[scenarios.burst]
+shape = "burst"
+rate_per_min = 15
+burst_rate_per_min = 300
+burst_start_s = 60
+burst_len_s = 10
+duration_s = 240
+
+[scenarios.sustained_overload]
+shape = "poisson"
+rate_per_min = 70
+duration_s = 300
+
+[scenarios.limit_halved]
+shape = "poisson"
+rate_per_min = 20
+duration_s = 360
+halve_at_s = 120                   # stand-in halves its per-minute limits here, without telling the client
+
+[scenarios.daily_exhausted]
+shape = "poisson"
+rate_per_min = 20
+duration_s = 240
+daily_requests_left = 40           # stand-in's daily request budget at the start of this run
+
+[scenarios.real_steady]            # small, budgeted run on the real service
+shape = "poisson"
+rate_per_min = 3
+duration_s = 240
+
+[mix]
+# Request mix: most are short, some need many steps (cross-paper), a few loop (retrieval widened, then refuse).
+short = 0.7
+many_step = 0.2
+looping = 0.1

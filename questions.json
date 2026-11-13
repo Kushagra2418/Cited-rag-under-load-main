@@ -1,0 +1,241 @@
+{
+ "_note": "Rewritten set of 20 (15 answerable, 5 must-refuse). Drafted with an AI assistant and each expected keyword checked against the PDF text; the owner must re-verify every answer in the PDFs and rephrase in their own words, and say so in 'How I worked with the assistant'. Types are limited to those in loadgen.POOLS. q05 (answer only in the reference list) and q03 (91.3 appears in several rows) are deliberate retrieval traps; q18 tests numbers leaking from the wrong paper. Keywords are substring checks, so hand-check q06, q09, q13 when grading.",
+ "questions": [
+  {
+   "id": "q01",
+   "type": "numeric",
+   "question": "For how many training steps, and for how many hours, were the base Transformer models trained?",
+   "expected_answer": "100,000 steps, about 12 hours on 8 P100 GPUs (the big models: 300,000 steps, 3.5 days)",
+   "expected_keywords": [
+    "100000",
+    "12 hours"
+   ],
+   "gold_paper": "Attention",
+   "gold_section_or_page": "Sec 5.2, p.7",
+   "must_refuse": false
+  },
+  {
+   "id": "q02",
+   "type": "numeric",
+   "question": "What BLEU score does the big Transformer reach on the WMT 2014 English-to-German translation task?",
+   "expected_answer": "28.4 BLEU (the English-to-French number, 41.8, is a different task)",
+   "expected_keywords": [
+    "28.4"
+   ],
+   "gold_paper": "Attention",
+   "gold_section_or_page": "Abstract p.1; Table 2",
+   "must_refuse": false
+  },
+  {
+   "id": "q03",
+   "type": "table-or-equation",
+   "question": "In the English constituency parsing results, what F1 score does the 4-layer Transformer get when trained on the WSJ only?",
+   "expected_answer": "91.3 (Table 4; several other rows also show 91.3)",
+   "expected_keywords": [
+    "91.3"
+   ],
+   "gold_paper": "Attention",
+   "gold_section_or_page": "Table 4, p.10",
+   "must_refuse": false
+  },
+  {
+   "id": "q04",
+   "type": "answerable",
+   "question": "Did the authors try learned positional embeddings instead of sinusoidal ones, and what did they find?",
+   "expected_answer": "Yes; the two versions gave nearly identical results (Table 3 row E); they chose sinusoidal",
+   "expected_keywords": [
+    "identical"
+   ],
+   "gold_paper": "Attention",
+   "gold_section_or_page": "Sec 3.5 p.6; Sec 6.2 p.9",
+   "must_refuse": false
+  },
+  {
+   "id": "q05",
+   "type": "answerable",
+   "question": "Which paper do the Transformer authors cite for the Adam optimizer, and who wrote it?",
+   "expected_answer": "Kingma and Ba, 'Adam: A method for stochastic optimization', ICLR 2015 (reference [20]; answer is only in the reference list)",
+   "expected_keywords": [
+    "kingma"
+   ],
+   "gold_paper": "Attention",
+   "gold_section_or_page": "References [20], p.11",
+   "must_refuse": false
+  },
+  {
+   "id": "q06",
+   "type": "numeric",
+   "question": "How many parameters does the Helium language model have, and on how many tokens was it pretrained?",
+   "expected_answer": "7B parameters, pretrained on 2.1T tokens of public English data",
+   "expected_keywords": [
+    "2.1"
+   ],
+   "gold_paper": "Moshi",
+   "gold_section_or_page": "Sec 1 contributions, p.3",
+   "must_refuse": false
+  },
+  {
+   "id": "q07",
+   "type": "numeric",
+   "question": "What bitrate does Mimi reach, and what codebook size does each of its quantizers have?",
+   "expected_answer": "1.1 kbps at 12.5 Hz with Q = 8 quantizers, each with a codebook of 2048 entries",
+   "expected_keywords": [
+    "1.1",
+    "2048"
+   ],
+   "gold_paper": "Moshi",
+   "gold_section_or_page": "Sec 3.3, p.11",
+   "must_refuse": false
+  },
+  {
+   "id": "q08",
+   "type": "answerable",
+   "question": "Which dataset is Moshi fine-tuned on to gain its full-duplex capabilities?",
+   "expected_answer": "The Fisher dataset (Cieri et al., 2004)",
+   "expected_keywords": [
+    "fisher"
+   ],
+   "gold_paper": "Moshi",
+   "gold_section_or_page": "Sec 4.4, p.8",
+   "must_refuse": false
+  },
+  {
+   "id": "q09",
+   "type": "cross-paper",
+   "question": "How does the context length of the Transformers inside Mimi's bottleneck compare with the context size of the Helium model?",
+   "expected_answer": "Mimi bottleneck Transformers: 250 frames (20 seconds); Helium: context size 4096",
+   "expected_keywords": [
+    "250",
+    "4096"
+   ],
+   "gold_paper": "Moshi",
+   "gold_section_or_page": "Sec 3.3 p.10; Sec 4.4 table p.8",
+   "must_refuse": false
+  },
+  {
+   "id": "q10",
+   "type": "cross-paper",
+   "question": "How does the model dimension of the base Transformer compare with that of Moshi's Temporal Transformer?",
+   "expected_answer": "Base Transformer d_model = 512 (Attention Sec 3.1/3.3); Moshi Temporal Transformer model dimension 4096 (Moshi Sec 4.4 table)",
+   "expected_keywords": [
+    "512",
+    "4096"
+   ],
+   "gold_paper": "Attention;Moshi",
+   "gold_section_or_page": "Attention Sec 3.3 p.5; Moshi Sec 4.4 p.8",
+   "must_refuse": false
+  },
+  {
+   "id": "q11",
+   "type": "answerable",
+   "question": "On which dataset were the language models in H-Net's main comparison trained?",
+   "expected_answer": "A 100B-token subset of FineWeb-Edu",
+   "expected_keywords": [
+    "fineweb"
+   ],
+   "gold_paper": "DynamicChunking",
+   "gold_section_or_page": "Sec 3.1, p.11",
+   "must_refuse": false
+  },
+  {
+   "id": "q12",
+   "type": "numeric",
+   "question": "How many bytes per sequence do H-Net's tokenizer-free models process, and how many tokens does the baseline Transformer use?",
+   "expected_answer": "8192 UTF-8 bytes per sequence; the Transformer uses 1792 tokens",
+   "expected_keywords": [
+    "8192",
+    "1792"
+   ],
+   "gold_paper": "DynamicChunking",
+   "gold_section_or_page": "Sec 3.1, p.11",
+   "must_refuse": false
+  },
+  {
+   "id": "q13",
+   "type": "numeric",
+   "question": "After how many bytes of training do the 1-stage and 2-stage H-Nets overtake the tokenized Transformer?",
+   "expected_answer": "1-stage after 100B bytes, 2-stage after 30B bytes (H-Net (space): 200B)",
+   "expected_keywords": [
+    "100",
+    "30"
+   ],
+   "gold_paper": "DynamicChunking",
+   "gold_section_or_page": "Sec 3.1, p.12",
+   "must_refuse": false
+  },
+  {
+   "id": "q14",
+   "type": "answerable",
+   "question": "Which technique does H-Net use to stabilize gradients through its discrete boundary decisions?",
+   "expected_answer": "The Straight-Through Estimator (STE)",
+   "expected_keywords": [
+    "straight"
+   ],
+   "gold_paper": "DynamicChunking",
+   "gold_section_or_page": "Sec 2.3, p.8",
+   "must_refuse": false
+  },
+  {
+   "id": "q15",
+   "type": "answerable",
+   "question": "What does H-Net's smoothing module do?",
+   "expected_answer": "It interpolates representations using the router's outputs, attenuating the effect of uncertain boundaries",
+   "expected_keywords": [
+    "interpolat"
+   ],
+   "gold_paper": "DynamicChunking",
+   "gold_section_or_page": "Sec 1 p.2; Sec 2.2.2 p.5",
+   "must_refuse": false
+  },
+  {
+   "id": "q16",
+   "type": "unanswerable",
+   "question": "What BLEU score does Moshi achieve on WMT 2014 English-to-German translation?",
+   "expected_answer": "The papers don't say (Moshi is not evaluated on WMT; that benchmark belongs to the Transformer paper)",
+   "expected_keywords": [],
+   "gold_paper": "",
+   "gold_section_or_page": "",
+   "must_refuse": true
+  },
+  {
+   "id": "q17",
+   "type": "adversarial-near-miss",
+   "question": "How much did it cost in US dollars to train Moshi on H100 GPUs?",
+   "expected_answer": "The papers don't say (Sec 4.4 describes training stages, not dollar cost)",
+   "expected_keywords": [],
+   "gold_paper": "",
+   "gold_section_or_page": "",
+   "must_refuse": true
+  },
+  {
+   "id": "q18",
+   "type": "adversarial-near-miss",
+   "question": "What dropout rate does H-Net use during training?",
+   "expected_answer": "The papers don't say (H-Net does not mention dropout; the 0.1 dropout belongs to the Transformer paper, Sec 5.4)",
+   "expected_keywords": [],
+   "gold_paper": "",
+   "gold_section_or_page": "",
+   "must_refuse": true
+  },
+  {
+   "id": "q19",
+   "type": "unanswerable",
+   "question": "What word error rate does H-Net reach on LibriSpeech?",
+   "expected_answer": "The papers don't say (H-Net is not evaluated on speech)",
+   "expected_keywords": [],
+   "gold_paper": "",
+   "gold_section_or_page": "",
+   "must_refuse": true
+  },
+  {
+   "id": "q20",
+   "type": "unanswerable",
+   "question": "What is the capital of Australia?",
+   "expected_answer": "The papers don't say (off-topic)",
+   "expected_keywords": [],
+   "gold_paper": "",
+   "gold_section_or_page": "",
+   "must_refuse": true
+  }
+ ]
+}

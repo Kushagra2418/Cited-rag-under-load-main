@@ -1,0 +1,8 @@
+.env
+.venv/
+__pycache__/
+.pytest_cache/
+data/index/
+data/daily_budget.json
+runs/smoke/
+runs/archive/
