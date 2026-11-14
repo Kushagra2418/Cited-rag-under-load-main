@@ -15,6 +15,18 @@ py -3.11 -m venv .venv
 copy .env.example .env        # then put your key in .env (never committed, never printed)
 ```
 
+## Upload-and-chat interface
+
+Start the Streamlit app with `streamlit run app.py`. The chat is ready to use with the
+three included research papers. Optionally add one or more text-based PDFs (50 MB
+combined limit) from the sidebar; they are searched alongside the included papers.
+The app builds a session-specific FAISS index and keeps recent turns in Streamlit
+session state so follow-up questions can use conversational context. Source references
+include the document name and PDF page. Scanned PDFs need OCR before upload. The app
+asks you to confirm API usage before sending questions to Groq; set `GROQ_API_KEY` in
+`.env`. Uploaded document indexes and chat history are session-local and are not
+persisted across a new session. Chat request text is not written to the benchmark trace.
+
 ## Run order (one command per step)
 
 | # | Step | Command | Uses real budget? |

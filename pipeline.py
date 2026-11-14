@@ -128,7 +128,8 @@ class Relay:
 
     # ------------------------------------------------------------ entry point
 
-    async def handle(self, rid, question, scenario, setting=None, setting_label=None, grade="", write=True):
+    async def handle(self, rid, question, scenario, setting=None, setting_label=None, grade="", write=True,
+                     trace_enabled=True):
         setting = setting if setting is not None else self.cfg["retrieval"]["active_setting"]
         t0 = self.loop.time()
         out = Outcome(rid=rid, question=question, scenario=scenario, source=self.source, setting=setting,
@@ -153,11 +154,12 @@ class Relay:
         out.label = setting_label or setting
         if write:   # eval runs write their row later, after the grade is confirmed (grade.py)
             self.writer.row(**result_row(out, grade))
-        self.writer.trace({"type": "request", "request_id": rid, "scenario": scenario,
-                           "source": source_label(self.source), "status": out.status,
-                           "refused": out.refused, "retracted": out.retracted, "check": out.check,
-                           "degraded": out.degraded, "model": out.model,
-                           "usage_estimated": out.usage_estimated, "events": trace.events})
+        if trace_enabled:
+            self.writer.trace({"type": "request", "request_id": rid, "scenario": scenario,
+                               "source": source_label(self.source), "status": out.status,
+                               "refused": out.refused, "retracted": out.retracted, "check": out.check,
+                               "degraded": out.degraded, "model": out.model,
+                               "usage_estimated": out.usage_estimated, "events": trace.events})
         return out
 
     def emit(self, out, trace, text):
