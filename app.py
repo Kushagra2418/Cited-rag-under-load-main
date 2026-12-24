@@ -24,7 +24,9 @@ def load_base_retriever():
     cfg = config.load()
     setting = "c400_k4_hybrid"
     cfg["retrieval"]["active_setting"] = setting
-    cfg["retrieval"]["settings"] = {setting: cfg["retrieval"]["settings"][setting]}
+    s_cfg = dict(cfg["retrieval"]["settings"][setting])
+    s_cfg["k"] = 6
+    cfg["retrieval"]["settings"] = {setting: s_cfg}
     cfg["pipeline"]["understand_mode"] = "rules"
     return cfg, Retriever(cfg)
 
