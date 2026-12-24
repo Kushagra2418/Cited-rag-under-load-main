@@ -1,6 +1,8 @@
 """Streamlit interface for uploading PDFs and chatting with cited answers."""
 import asyncio
+import copy
 import hashlib
+import os
 import uuid
 
 import streamlit as st
@@ -35,8 +37,8 @@ def upload_fingerprint(files):
     return digest.hexdigest()
 
 
-async def answer(cfg, retriever, question, request_id):
-    relay, client = await build(cfg, "real", retriever)
+async def answer(cfg, retriever, question, request_id, api_key=None):
+    relay, client = await build(cfg, "real", retriever, api_key=api_key)
     try:
         return await relay.handle(
             request_id,
@@ -66,6 +68,21 @@ def main():
         st.session_state.upload_widget_key = 0
 
     with st.sidebar:
+        st.header("API & Model")
+        api_key_input = st.text_input(
+            "API Key",
+            type="password",
+            placeholder="Paste your API key",
+            key="api_key_input",
+            help="Kept only in your current browser session and never saved or logged.",
+        )
+        model_name_input = st.text_input(
+            "Model name",
+            placeholder="Enter Model name",
+            key="model_name_input",
+            help="Leave blank to use the default configured model.",
+        )
+        st.divider()
         st.header("Your documents")
         st.write("The three included research papers are already available in chat.")
         uploaded_files = st.file_uploader(
@@ -114,7 +131,7 @@ def main():
                 st.rerun()
         st.divider()
         st.checkbox(
-            "I understand questions use the configured Groq model and may consume API quota.",
+            "I understand questions use the configured model and may consume API quota.",
             key="api_usage_confirmed",
         )
         st.caption("Scanned PDFs need OCR before uploading.")
@@ -133,6 +150,18 @@ def main():
         if not st.session_state.api_usage_confirmed:
             st.sidebar.warning("Confirm API usage before sending a question.")
             return
+        cfg, base_retriever = load_base_retriever()
+        config.load_env()
+        effective_api_key = api_key_input.strip() or os.environ.get(cfg["real"]["api_key_env"], "")
+        if not effective_api_key:
+            st.sidebar.warning("Please paste your API key in the sidebar before sending a question.")
+            return
+        request_cfg = copy.deepcopy(cfg)
+        selected_model = model_name_input.strip()
+        if selected_model:
+            request_cfg["models"]["draft"] = selected_model
+            request_cfg["models"]["draft_fallback"] = selected_model
+            request_cfg["models"]["small"] = selected_model
         contextual_question = format_conversation_question(st.session_state.messages, question)
         st.session_state.messages.append({"role": "user", "content": question})
         with st.chat_message("user"):
@@ -140,10 +169,15 @@ def main():
         with st.chat_message("assistant"):
             with st.spinner("Searching the PDFs and preparing a cited answer..."):
                 try:
-                    cfg, base_retriever = load_base_retriever()
                     retriever = CombinedRetriever(base_retriever, st.session_state.uploaded_retriever)
                     outcome = asyncio.run(
-                        answer(cfg, retriever, contextual_question, str(uuid.uuid4()))
+                        answer(
+                            request_cfg,
+                            retriever,
+                            contextual_question,
+                            str(uuid.uuid4()),
+                            api_key=effective_api_key,
+                        )
                     )
                 except SystemExit as exc:
                     st.error(str(exc))
