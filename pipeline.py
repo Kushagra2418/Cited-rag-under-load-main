@@ -19,6 +19,10 @@ from retrieve import min_score, papers_named, tokenize
 
 CITE = re.compile(r"\[S(\d+)\]")
 NUMBER = re.compile(r"(?<![\w.])\d+(?:[.,]\d+)*(?:%)?")
+DIGIT_WORDS = {
+    "0": "zero", "1": "one", "2": "two", "3": "three", "4": "four",
+    "5": "five", "6": "six", "7": "seven", "8": "eight", "9": "nine", "10": "ten",
+}
 
 
 @dataclass
@@ -103,11 +107,13 @@ def heuristic_check(answer, hits, refusal):
         return False, "no_citation"
     if any(c < 1 or c > len(hits) for c in cited):
         return False, "invalid_citation"
-    # Every number in the answer must appear in one of the passages it cites.
+    # Every number in the answer must appear in one of the passages it cites (allow matching word-numbers).
     source = " ".join(hits[c - 1].chunk.text for c in set(cited)).replace(",", "")
+    source_lower = source.lower()
     for num in NUMBER.findall(CITE.sub("", a)):
-        n = num.replace(",", "")
-        if n.rstrip("%") not in source:
+        n = num.replace(",", "").rstrip("%")
+        word = DIGIT_WORDS.get(n)
+        if n not in source and not (word and re.search(rf"\b{word}\b", source_lower)):
             return False, f"unsupported_number:{num}"
     return True, "ok"
 
@@ -271,7 +277,7 @@ class Relay:
         trace.ev("step_end", step="retrieve", n=len(hits), top=round(hits[0].score, 3) if hits else None,
                  key=hits[0].key if hits else None)
         if self._weak(hits):
-            best = f"{hits[0].score:.2f} ({hits[0].key}) < {min_score(cfg, hits[0].key)}" if hits else "no passages"
+            best = f"{max(h.score for h in hits):.2f} ({hits[0].key}) < {min_score(cfg, hits[0].key)}" if hits else "no passages"
             return self._refuse(out, trace, f"Searched all three papers for \"{u['query'][:80]}\"; best match {best}.")
         out.hits = hits
         trace.ev("decide", action="answer", n_passages=len(hits))
@@ -325,7 +331,13 @@ class Relay:
         return u
 
     def _weak(self, hits):
-        return len(hits) < self.p["min_hits"] or hits[0].score < min_score(self.cfg, hits[0].key)
+        if len(hits) < self.p["min_hits"]:
+            return True
+        if max(h.score for h in hits) >= min_score(self.cfg, hits[0].key):
+            return False
+        if hits[0].key == "dense" and max(h.scores.get("bm25", -1e9) for h in hits) >= min_score(self.cfg, "bm25"):
+            return False
+        return True
 
     async def _retrieve(self, out, trace, subqueries, k, rerank, mode):
         rc = self.cfg["retrieval"]
