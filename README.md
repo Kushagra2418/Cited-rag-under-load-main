@@ -3,8 +3,9 @@ title: Research Paper Assistant
 emoji: 📄
 colorFrom: blue
 colorTo: indigo
-sdk: docker
-app_port: 7860
+sdk: gradio
+sdk_version: 5.9.1
+app_file: gradio_app.py
 pinned: false
 ---
 
