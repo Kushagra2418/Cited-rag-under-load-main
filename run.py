@@ -86,13 +86,13 @@ def ensure_standin(cfg, extra_args=()):
 
 # ------------------------------------------------------------------ runs
 
-async def build(cfg, source, retriever, results_path=None, trace_path=None):
+async def build(cfg, source, retriever, results_path=None, trace_path=None, api_key=None):
     from limiter import Gate, Gateway
     from llm import LLMClient
     from logger import Writer
     from pipeline import Relay
 
-    client = LLMClient(cfg, source)
+    client = LLMClient(cfg, source, api_key=api_key)
     gateway = Gateway(cfg, source, client)
     gate = Gate(cfg, asyncio.get_running_loop().time)
     writer = Writer(cfg, results_path, trace_path)

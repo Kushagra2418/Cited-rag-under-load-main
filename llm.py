@@ -86,14 +86,14 @@ class CallResult:
 
 
 class LLMClient:
-    def __init__(self, cfg, source):
+    def __init__(self, cfg, source, api_key=None):
         self.cfg, self.source = cfg, source
         t = cfg["timeouts"]
         if source == "real":
             config.load_env()
-            key = os.environ.get(cfg["real"]["api_key_env"])
+            key = (api_key or "").strip() or os.environ.get(cfg["real"]["api_key_env"])
             if not key:
-                raise SystemExit(f"{cfg['real']['api_key_env']} is not set (put it in .env). Not printing anything else.")
+                raise SystemExit("API key is not set. Enter your API key in the sidebar or set GROQ_API_KEY in .env.")
             base_url = cfg["real"]["base_url"]
         else:
             key = "standin"

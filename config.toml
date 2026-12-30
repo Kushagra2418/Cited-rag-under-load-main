@@ -52,7 +52,7 @@ uncal_tail_factor = 4.0
 draft = "qwen/qwen3.8-27b"
 draft_fallback = "openai/gpt-oss-20b"   # separate per-model quota on Groq; weaker/cheaper answer path
 small = "openai/gpt-oss-20b"            # used by understand/check only when their mode = "model"
-draft_max_tokens = 300
+draft_max_tokens = 500
 small_max_tokens = 120
 temperature = 0.0
 
@@ -162,7 +162,7 @@ exclude_references = true          # bibliography chunks are not indexed (they m
 timeout_ms = 3000
 max_parallel = 2                   # CPU-bound retrieval jobs at once (runs in threads, off the event loop)
 min_score_rerank = 0.0             # cross-encoder logit
-min_score_dense = 0.35             # cosine
+min_score_dense = 0.25             # cosine
 min_score_bm25 = 6.0
 fault_p_timeout = 0.0              # injected tool faults (for testing the tool-failure path)
 fault_p_error = 0.0
