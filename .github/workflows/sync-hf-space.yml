@@ -1,0 +1,57 @@
+name: Sync to Hugging Face Space
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install huggingface_hub
+        run: pip install --quiet huggingface_hub
+
+      - name: Upload app files to Hugging Face Space (skipping PDFs and benchmark runs)
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: |
+          python -c "
+          import os, sys
+          from huggingface_hub import HfApi
+          token = os.environ.get('HF_TOKEN')
+          if not token:
+              sys.exit('ERROR: HF_TOKEN secret is not set in GitHub repo Settings -> Secrets and variables -> Actions.')
+          api = HfApi(token=token)
+          api.upload_folder(
+              folder_path='.',
+              repo_id='stormwing47/cited-rag',
+              repo_type='space',
+              commit_message='Sync app from GitHub main',
+              ignore_patterns=[
+                  '.git*',
+                  '.github/**',
+                  '*.pdf',
+                  'runs/**',
+                  'tests/**',
+                  'Dockerfile',
+                  '.dockerignore',
+                  '.env',
+                  '.env.*',
+                  'results.csv',
+                  'CHECKLIST.md',
+                  'DECISIONS.md',
+                  'WRITEUP.md',
+                  '__pycache__/**',
+              ],
+          )
+          print('Synced successfully to https://huggingface.co/spaces/stormwing47/cited-rag')
+          "
