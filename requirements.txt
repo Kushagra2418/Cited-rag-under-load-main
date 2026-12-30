@@ -12,3 +12,4 @@ pytest==8.3.4
 streamlit==1.40.2
 pydantic==2.10.6
 tomli>=2.0.1; python_version < "3.11"
+async-timeout>=4.0.3; python_version < "3.11"
