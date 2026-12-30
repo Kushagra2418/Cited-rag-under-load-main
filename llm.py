@@ -4,6 +4,16 @@ Why raw HTTP: we need status codes, rate-limit headers, Retry-After, error bodie
 moment the first streamed piece arrives. SDKs hide or retry these.
 """
 import asyncio
+if hasattr(asyncio, "timeout"):
+    _timeout = asyncio.timeout
+else:
+    from async_timeout import timeout as _timeout
+
+def _reschedule(timer, when):
+    if hasattr(timer, "reschedule"):
+        timer.reschedule(when)
+    else:
+        timer.update(when)
 import json
 import os
 import re
@@ -135,7 +145,7 @@ class LLMClient:
         usage = None
         try:
             # One timer, first armed for time-to-first-token, then moved out to the total deadline.
-            async with asyncio.timeout(min(ttft_s, total_s)) as timer:
+            async with _timeout(min(ttft_s, total_s)) as timer:
                 async with self.http.stream("POST", "/chat/completions",
                                             json=self._body(model, messages, max_tokens, temperature)) as resp:
                     res.http_status = resp.status_code
@@ -165,7 +175,7 @@ class LLMClient:
                             content = delta.get("content") or ""
                             if (reasoning or content) and res.t_first_any is None:
                                 res.t_first_any = time.perf_counter()
-                                timer.reschedule(loop_start + total_s)
+                                _reschedule(timer, loop_start + total_s)
                             res.reasoning_chars += len(reasoning)
                             if content:
                                 if res.t_first_visible is None:
@@ -174,7 +184,7 @@ class LLMClient:
                                 if on_text is not None:
                                     on_text(content)
             res.status = "ok"
-        except TimeoutError:
+        except (TimeoutError, asyncio.TimeoutError):
             res.status = "timeout"
             res.kind = "ttft_timeout" if res.t_first_any is None else "total_timeout"
         except (httpx.ConnectError, httpx.ConnectTimeout, httpx.PoolTimeout) as e:
