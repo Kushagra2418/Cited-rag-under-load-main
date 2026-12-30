@@ -232,7 +232,8 @@ def send_message(
         })
         return "", _to_chatbot_messages(history), history, ""
 
-    error_msg = f"Request failed ({outcome.status}). Check the configured model and API key."
+    detail = f" ({outcome.error_detail})" if getattr(outcome, "error_detail", "") else ""
+    error_msg = f"Request failed ({outcome.status}){detail}. Check the configured model and API key."
     history.append({"role": "assistant", "content": error_msg, "refused": True})
     return "", _to_chatbot_messages(history), history, ""
 
