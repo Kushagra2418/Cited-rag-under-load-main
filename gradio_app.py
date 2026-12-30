@@ -8,6 +8,16 @@ from pathlib import Path
 
 import gradio as gr
 
+try:
+    import spaces
+
+    @spaces.GPU
+    def _zerogpu_register():
+        """Satisfies Hugging Face ZeroGPU startup check (RAG runs on CPU + external API)."""
+        return "ok"
+except ImportError:
+    pass
+
 import config
 import fetch_papers
 import index as idx
