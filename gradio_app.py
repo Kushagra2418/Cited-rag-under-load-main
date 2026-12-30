@@ -36,6 +36,36 @@ _INIT_LOCK = threading.Lock()
 _BASE_CFG = None
 _BASE_RETRIEVER = None
 
+CUSTOM_CSS = """
+body, .gradio-container {
+    background-color: #0e1117 !important;
+    color: #fafafa !important;
+}
+#sidebar-col {
+    background-color: #1f222a !important;
+    border-radius: 12px !important;
+    padding: 18px !important;
+    border: 1px solid #2e323c !important;
+}
+#main-col {
+    padding: 8px 18px !important;
+}
+#chat-window {
+    background-color: #0e1117 !important;
+    border: 1px solid #2e323c !important;
+    border-radius: 10px !important;
+}
+.gradio-container input, .gradio-container textarea {
+    background-color: #0e1117 !important;
+    color: #fafafa !important;
+    border-color: #3a3f4b !important;
+}
+#key-status {
+    font-size: 0.85em !important;
+    margin-top: -6px !important;
+}
+"""
+
 
 def _ensure_base_index(cfg):
     """Download the 3 arXiv papers and build the c400_o50 FAISS index on first startup."""
@@ -84,7 +114,6 @@ async def _run_answer(cfg, retriever, question, request_id, api_key):
 
 
 def _format_history_for_context(history):
-    """Convert Gradio message dicts into the shape format_conversation_question expects."""
     return [
         {
             "role": m["role"],
@@ -98,6 +127,17 @@ def _format_history_for_context(history):
 
 def _to_chatbot_messages(history):
     return [{"role": m["role"], "content": m["content"]} for m in (history or [])]
+
+
+def sync_api_key(val):
+    cleaned = (val or "").strip()
+    if cleaned:
+        return cleaned, "✓ API key ready (kept in this session only)"
+    return "", "⚠ No API key entered yet"
+
+
+def sync_model_name(val):
+    return (val or "").strip()
 
 
 def add_pdfs(files):
@@ -132,7 +172,16 @@ def remove_pdfs():
     return None, [], None, "Using the three included research papers only.", []
 
 
-def send_message(question, history, api_key, model_name, confirmed, uploaded_retriever):
+def send_message(
+    question,
+    history,
+    api_key,
+    api_key_state,
+    model_name,
+    model_name_state,
+    confirmed,
+    uploaded_retriever,
+):
     question = (question or "").strip()
     history = list(history or [])
     if not question:
@@ -142,7 +191,11 @@ def send_message(question, history, api_key, model_name, confirmed, uploaded_ret
 
     cfg, base_retriever = load_base_retriever()
     config.load_env()
-    effective_api_key = (api_key or "").strip() or os.environ.get(cfg["real"]["api_key_env"], "")
+    effective_api_key = (
+        (api_key or "").strip()
+        or (api_key_state or "").strip()
+        or os.environ.get(cfg["real"]["api_key_env"], "")
+    )
     if not effective_api_key:
         return (
             question,
@@ -152,7 +205,7 @@ def send_message(question, history, api_key, model_name, confirmed, uploaded_ret
         )
 
     request_cfg = copy.deepcopy(cfg)
-    selected_model = (model_name or "").strip()
+    selected_model = (model_name or "").strip() or (model_name_state or "").strip()
     if selected_model:
         request_cfg["models"]["draft"] = selected_model
         request_cfg["models"]["draft_fallback"] = selected_model
@@ -189,13 +242,16 @@ def clear_chat():
 
 
 def build_ui():
-    with gr.Blocks(title="Research Paper Assistant") as demo:
+    theme = gr.themes.Base(primary_hue="rose", neutral_hue="slate")
+    with gr.Blocks(title="Research Paper Assistant", css=CUSTOM_CSS, theme=theme) as demo:
         uploaded_retriever_state = gr.State(None)
         raw_history_state = gr.State([])
         indexed_names_state = gr.State([])
+        api_key_state = gr.State("")
+        model_name_state = gr.State("")
 
         with gr.Row():
-            with gr.Column(scale=1, min_width=280):
+            with gr.Column(scale=1, min_width=300, elem_id="sidebar-col"):
                 gr.Markdown("### API & Model")
                 api_key_box = gr.Textbox(
                     label="API Key",
@@ -203,6 +259,7 @@ def build_ui():
                     placeholder="Paste your API key",
                     info="Kept only in your current session and never saved or logged.",
                 )
+                key_status = gr.Markdown("⚠ No API key entered yet", elem_id="key-status")
                 model_name_box = gr.Textbox(
                     label="Model name",
                     placeholder="Enter Model name",
@@ -226,22 +283,28 @@ def build_ui():
                     value=False,
                 )
                 notice = gr.Markdown("")
-                gr.Markdown("*Scanned PDFs need OCR before uploading. Maximum combined PDF size: 50 MB.*")
+                gr.Markdown("*Scanned PDFs need OCR before uploading. Max combined size: 50 MB.*")
                 new_chat_btn = gr.Button("New chat")
 
-            with gr.Column(scale=3):
+            with gr.Column(scale=3, elem_id="main-col"):
                 gr.Markdown(
                     "# Research Paper Assistant\n"
-                    "Ask questions about the three included research papers (or your uploaded PDFs), with source citations."
+                    "Ask questions about the three included research papers, with source citations."
                 )
-                chatbot = gr.Chatbot(type="messages", height=520, label="Chat")
+                chatbot = gr.Chatbot(type="messages", height=540, label="Chat", elem_id="chat-window")
                 with gr.Row():
                     question_box = gr.Textbox(
                         show_label=False,
                         placeholder="Ask about the research papers or your added PDFs",
-                        scale=5,
+                        scale=6,
                     )
                     send_btn = gr.Button("Send", variant="primary", scale=1)
+
+        # Keep API key and model name reliably synced in session state (prevents empty-value race on submit)
+        api_key_box.input(sync_api_key, inputs=[api_key_box], outputs=[api_key_state, key_status])
+        api_key_box.change(sync_api_key, inputs=[api_key_box], outputs=[api_key_state, key_status])
+        model_name_box.input(sync_model_name, inputs=[model_name_box], outputs=[model_name_state])
+        model_name_box.change(sync_model_name, inputs=[model_name_box], outputs=[model_name_state])
 
         add_btn.click(
             add_pdfs,
@@ -254,7 +317,16 @@ def build_ui():
             outputs=[uploaded_retriever_state, indexed_names_state, pdf_upload, doc_status, raw_history_state],
         ).then(lambda: [], outputs=[chatbot])
 
-        send_inputs = [question_box, raw_history_state, api_key_box, model_name_box, confirm_box, uploaded_retriever_state]
+        send_inputs = [
+            question_box,
+            raw_history_state,
+            api_key_box,
+            api_key_state,
+            model_name_box,
+            model_name_state,
+            confirm_box,
+            uploaded_retriever_state,
+        ]
         send_outputs = [question_box, chatbot, raw_history_state, notice]
         send_btn.click(send_message, inputs=send_inputs, outputs=send_outputs)
         question_box.submit(send_message, inputs=send_inputs, outputs=send_outputs)
