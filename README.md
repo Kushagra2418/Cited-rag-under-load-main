@@ -1,3 +1,13 @@
+---
+title: Research Paper Assistant
+emoji: 📄
+colorFrom: blue
+colorTo: indigo
+sdk: docker
+app_port: 7860
+pinned: false
+---
+
 # The Relay
 
 A cited question-answering pipeline over three arXiv papers, built to be measured under load:
