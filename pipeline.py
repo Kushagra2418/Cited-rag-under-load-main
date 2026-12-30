@@ -4,6 +4,16 @@ One Relay object per run; it holds everything loaded once (retriever, prompts, v
 Each request is one call to Relay.handle(), which always produces exactly one results.csv row.
 """
 import asyncio
+if hasattr(asyncio, "timeout_at"):
+    _timeout_at = asyncio.timeout_at
+else:
+    from async_timeout import timeout_at as _timeout_at
+
+def _reschedule(timer, when):
+    if hasattr(timer, "reschedule"):
+        timer.reschedule(when)
+    else:
+        timer.update(when)
 import json
 import random
 import re
@@ -56,6 +66,7 @@ class Outcome:
     deadline: float = 0.0
     timer: object = None
     label: str = ""
+    error_detail: str = ""
 
     def add(self, res, retries=0):
         if res is not None:
@@ -146,14 +157,15 @@ class Relay:
         trace = Trace(rid, out.p0, time.perf_counter)
         trace.ev("arrive", question=question[:200], setting=setting)
         try:
-            async with asyncio.timeout_at(out.deadline) as timer:
+            async with _timeout_at(out.deadline) as timer:
                 out.timer = timer
                 await self._run(out, trace)
-        except TimeoutError:
+        except (TimeoutError, asyncio.TimeoutError):
             out.status = "timeout"
             trace.ev("user_gave_up", had_first_token=out.t_first is not None)
         except Exception as e:                 # a bug must still produce a row, not vanish
             out.status = "error"
+            out.error_detail = f"{type(e).__name__}: {str(e)[:200]}"
             trace.ev("crash", error=repr(e)[:500])
         out.t_end = time.perf_counter()
         trace.ev("done", status=out.status)
@@ -174,7 +186,7 @@ class Relay:
             out.t_first = time.perf_counter()
             trace.ev("first_token")
             out.deadline = out.give_up_total
-            out.timer.reschedule(out.give_up_total)
+            _reschedule(out.timer, out.give_up_total)
         out.reply += text
 
     # ------------------------------------------------------------ orchestration
